@@ -240,15 +240,11 @@ default supported modes include:
 > can run `pip install MEDS-transforms[local_parallelism]` or
 > `pip install MEDS-transforms[slurm_parallelism]`, respectively.
 
-> [!WARNING]
-> Don't run two `MEDS_transform-pipeline` launches with the same output directory at the same time: results
-> can silently be missing shards. A worker skips any shard another process is already writing, and the runner
-> moves on to the next stage once its own workers finish. So a launch can start the next stage before a shard
-> the other launch is writing exists, leave that shard (and anything computed from it, such as code
-> metadata) out of its results, and still exit successfully. To add workers, use a stage's `parallelize`
-> setting, which runs them all within one launch. Workers launched as separate `MEDS_transform-stage`
-> invocations are also fine, as long as the next stage starts only once all of them have finished. Re-running
-> a pipeline after an earlier run has stopped is safe.
+> [!NOTE]
+> Launches of the same pipeline, or the same stage, with the same output directory can run at the same time
+> and share the work. A stage finishes only once every shard exists, whichever launch writes it, and only one
+> launch computes each reduction. Before 0.8, a launch could finish a stage without shards another launch was
+> still writing, so don't run concurrent launches with older versions.
 
 ### Building MEDS-Transforms Pipelines
 

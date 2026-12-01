@@ -32,8 +32,8 @@ polling_time: 300 # wait time in seconds before beginning reduction steps
 # overwriting outputs unconditionally, which stops parallel workers from sharing work between themselves.
 # Set it explicitly to the same value in each command if you launch workers as separate invocations (a
 # shell per worker, or a Slurm array) rather than via a single `--multirun` sweep.
-# Start the next stage only once all of them have finished: each returns as soon as it has no shard left
-# to claim, even while others are still writing theirs.
+# Start the next stage once worker 0 has finished: it returns only after every shard exists and, in a
+# stage with a reduce step, after the reduction.
 run_id: null
 
 # Stage information
