@@ -294,6 +294,7 @@ def reduce_once(
 
     Examples:
         >>> import threading
+        >>> from unittest.mock import Mock, patch
         >>> from filelock import FileLock
         >>> with tempfile.TemporaryDirectory() as tmpdir:
         ...     out_fp = Path(tmpdir) / "codes.parquet"
@@ -309,14 +310,20 @@ def reduce_once(
         ...     def peer_reduces():
         ...         time.sleep(0.05)
         ...         reduce()
-        ...         peer.release()
         ...     thread = threading.Thread(target=peer_reduces)
         ...     thread.start()
         ...     print(reduce_once(out_fp, reduce, polling_time=0.01))
         ...     thread.join()
+        ...     peer.release()
+        ...     # The holder finishes between this worker's first check and its taking the lock: the
+        ...     # re-check under the lock sees the output, so this worker doesn't reduce again.
+        ...     checker = Mock(side_effect=[False, True])
+        ...     with patch.dict(reduce_once.__globals__, {"default_file_checker": checker}):
+        ...         print(reduce_once(out_fp, reduce))
         True
         False
         True
+        False
         False
     """
 
