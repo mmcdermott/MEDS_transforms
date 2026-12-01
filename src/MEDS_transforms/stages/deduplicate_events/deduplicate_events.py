@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 import polars as pl
 from meds import DataSchema
 
+from ...utils import coerce_strenum
 from .. import Stage
 
 if TYPE_CHECKING:
@@ -373,16 +374,11 @@ def deduplicate_events(stage_cfg: DictConfig) -> Callable[[pl.LazyFrame], pl.Laz
         >>> deduplicate_events(DictConfig({"on_conflict": "median"}))
         Traceback (most recent call last):
             ...
-        ValueError: deduplicate_events: unknown on_conflict 'median'. ...
+        ValueError: on_conflict: unknown value 'median'. Supported: ...
     """
-    raw_policy = stage_cfg.get("on_conflict", OnConflictPolicy.ERROR)
-    try:
-        on_conflict = OnConflictPolicy(raw_policy)
-    except ValueError as e:
-        supported = ", ".join(p.value for p in OnConflictPolicy)
-        raise ValueError(
-            f"deduplicate_events: unknown on_conflict {raw_policy!r}. Supported: {supported}."
-        ) from e
+    on_conflict = coerce_strenum(
+        stage_cfg.get("on_conflict", OnConflictPolicy.ERROR), OnConflictPolicy, field_name="on_conflict"
+    )
     by_cfg = stage_cfg.get("by") or list(_default_by_cols())
     log_conflicts = bool(stage_cfg.get("log_conflicts", False))
 
