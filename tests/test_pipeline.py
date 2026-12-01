@@ -14,9 +14,11 @@ The stage configuration arguments will be as given in the yaml block below:
 
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
+from filelock import FileLock
 
 from MEDS_transforms.pytest_plugin import pipeline_tester
 
@@ -94,6 +96,54 @@ def _run_twice_concurrently(cmd, **kwargs) -> subprocess.CompletedProcess:
 def test_example_pipeline_concurrent_launches():
     """Two launches of the same pipeline share its work, and both finish only once every stage is done."""
     pipeline_tester(PIPELINE_YAML, None, STAGE_SCENARIO_SEQUENCE, run_fn=_run_twice_concurrently)
+
+
+def _interrupt_after_first_reduce_and_relaunch(cmd, **kwargs) -> subprocess.CompletedProcess:
+    """Run the pipeline, then relaunch it as if it had been interrupted right after a reduce step wrote.
+
+    Deleting the `.done` markers from ``fit_outlier_detection`` on leaves that stage's reduced metadata in
+    place but unrecorded, which is what killing the runner between the reduce and its marker would do.
+    """
+    first = subprocess.run(cmd, **kwargs)
+    if first.returncode != 0:
+        return first
+    log_dir = Path(cmd[1]).parent / "output" / ".logs"
+    stages = ["fit_outlier_detection", "occlude_outliers", "fit_normalization", "fit_vocabulary_indices"]
+    for name in [*stages, "normalization", "_all_stages"]:
+        (log_dir / f"{name}.done").unlink()
+    return subprocess.run(cmd, **kwargs)
+
+
+def test_example_pipeline_relaunch_after_interrupted_reduce():
+    """A relaunch reuses a reduce output its interrupted predecessor wrote, and warns that it did."""
+    log = pipeline_tester(
+        PIPELINE_YAML, None, STAGE_SCENARIO_SEQUENCE, run_fn=_interrupt_after_first_reduce_and_relaunch
+    )
+    assert "fit_outlier_detection/metadata/codes.parquet, which already exists, rather than reducing" in log
+
+
+def _run_while_a_peer_holds_a_shard(cmd, **kwargs) -> subprocess.CompletedProcess:
+    """Run the pipeline while a peer, as another launch would, holds a shard's lock and then dies.
+
+    The run must wait for the shard rather than finish the stage without it, then compute it itself once the
+    lock is released.
+    """
+    shard = Path(cmd[1]).parent / "output" / "filter_subjects" / "data" / "train" / "0.parquet"
+    shard.parent.mkdir(parents=True)
+    peer = FileLock(f"{shard}.lock")
+    peer.acquire()
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    time.sleep(3)
+    still_waiting = proc.poll() is None
+    peer.release()
+    stdout, stderr = proc.communicate()
+    assert still_waiting, "The run finished while a shard it skipped was still locked."
+    return subprocess.CompletedProcess(cmd, proc.returncode, stdout=stdout, stderr=stderr)
+
+
+def test_example_pipeline_waits_for_shards_another_launch_holds():
+    """A stage is done only once every shard exists, even those another launch was writing."""
+    pipeline_tester(PIPELINE_YAML, None, STAGE_SCENARIO_SEQUENCE, run_fn=_run_while_a_peer_holds_a_shard)
 
 
 def _run_in_process(cmd, **kwargs) -> subprocess.CompletedProcess:

@@ -19,7 +19,7 @@ from ..compute_modes import (
 from ..dataframe import DF_T, READ_FN_T, WRITE_FN_T, read_and_filter_fntr, read_df, write_df
 from ..stage_outputs import prune_stale_outputs
 from .mapper import map_over
-from .reducer import REDUCE_FN_T, reduce_over
+from .reducer import REDUCE_FN_T, reduce_once, reduce_over
 from .rwlock import run_marker_dir
 from .shard_iteration import SHARD_ITR_FNTR_T, shard_iterator
 
@@ -910,7 +910,7 @@ def mapreduce_stage(
 
     reduce_fn = bind_compute_fn(cfg, cfg.stage_cfg, reduce_fn)
 
-    try:
+    def reduce() -> None:
         reduce_over(
             in_fps=_out_fps,
             out_fp=reduce_stage_out_fp,
@@ -922,9 +922,7 @@ def mapreduce_stage(
             do_overwrite=cfg.do_overwrite,
             polling_time=cfg.polling_time,
         )
-    except FileExistsError:
-        # Another launch of this stage (or an earlier, interrupted run of it) already reduced. As with map
-        # outputs, an existing output is reused unless `do_overwrite` is set.
-        logger.info(f"{reduce_stage_out_fp} already exists; not reducing again.")
+
+    if not reduce_once(reduce_stage_out_fp, reduce, do_overwrite=cfg.do_overwrite):
         return
     logger.info(f"Finished reduction in {datetime.now(tz=UTC) - start}")

@@ -2,10 +2,12 @@
 
 import logging
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
 import polars as pl
+from filelock import FileLock, Timeout
 
 from ..dataframe import DF_T, READ_FN_T, WRITE_FN_T
 from .rwlock import default_file_checker
@@ -262,3 +264,96 @@ def reduce_over(
 
     out_fp.parent.mkdir(parents=True, exist_ok=True)
     write_fn(reduced, out_fp)
+
+
+def reduce_once(
+    out_fp: Path,
+    reduce: Callable[[], None],
+    do_overwrite: bool = False,
+    polling_time: float = 1.0,
+) -> bool:
+    """Run ``reduce`` to write ``out_fp``, unless the output is already there or another worker is writing it.
+
+    Only worker 0 of a stage launch reduces, but separate launches of the same pipeline each have a worker 0.
+    They take turns through a lock on ``out_fp``: one reduces, while the others wait for it to finish and
+    then use its output. If the reducing worker dies, its lock is released and a waiting one reduces instead.
+
+    As a map stage reuses shards that already exist, an existing output is reused unless ``do_overwrite`` is
+    set. Outside of concurrent launches, an existing output means an earlier run of the stage wrote it but
+    was interrupted before the pipeline runner recorded the stage as done, so that reuse is logged as a
+    warning that names the file to delete to recompute it.
+
+    Args:
+        out_fp: The reduced output file.
+        reduce: Computes and writes ``out_fp``.
+        do_overwrite: Whether to recompute ``out_fp`` even if it exists.
+        polling_time: Seconds to wait between checks on another worker's reduction.
+
+    Returns:
+        Whether this call ran ``reduce``.
+
+    Examples:
+        >>> import threading
+        >>> from filelock import FileLock
+        >>> with tempfile.TemporaryDirectory() as tmpdir:
+        ...     out_fp = Path(tmpdir) / "codes.parquet"
+        ...     def reduce():
+        ...         pl.DataFrame({"code": ["A"]}).write_parquet(out_fp)
+        ...     print(reduce_once(out_fp, reduce))
+        ...     print(reduce_once(out_fp, reduce))  # Reused, with a warning
+        ...     print(reduce_once(out_fp, reduce, do_overwrite=True))
+        ...     # Another worker is reducing: wait for it, then use its output.
+        ...     out_fp.unlink()
+        ...     peer = FileLock(f"{out_fp}.lock")
+        ...     _ = peer.acquire()
+        ...     def peer_reduces():
+        ...         time.sleep(0.05)
+        ...         reduce()
+        ...         peer.release()
+        ...     thread = threading.Thread(target=peer_reduces)
+        ...     thread.start()
+        ...     print(reduce_once(out_fp, reduce, polling_time=0.01))
+        ...     thread.join()
+        True
+        False
+        True
+        False
+    """
+
+    def reusable() -> bool:
+        return not do_overwrite and default_file_checker(out_fp)
+
+    out_fp.parent.mkdir(parents=True, exist_ok=True)
+    lock_fp = out_fp.with_suffix(f"{out_fp.suffix}.lock")
+    lock = FileLock(str(lock_fp))
+    waited = False
+    while True:
+        if reusable():
+            break
+        try:
+            lock.acquire(timeout=0)
+        except Timeout:
+            if not waited:
+                logger.info(f"Waiting for another worker to finish writing {out_fp}")
+                waited = True
+            time.sleep(polling_time)
+            continue
+        try:
+            # Re-check under the lock: the worker that held it may have just finished.
+            if reusable():
+                break
+            reduce()
+            return True
+        finally:
+            lock.release()
+            lock_fp.unlink(missing_ok=True)
+
+    if waited:
+        logger.info(f"Using {out_fp}, which another worker just wrote.")
+    else:
+        logger.warning(
+            f"Reusing {out_fp}, which already exists, rather than reducing again. It was written by an "
+            "earlier run of this stage that did not finish, or by another launch of this pipeline. To "
+            "recompute it, delete it (or rerun with do_overwrite=True)."
+        )
+    return False
