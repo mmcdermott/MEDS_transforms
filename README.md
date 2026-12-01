@@ -109,6 +109,14 @@ You can optionally supply a *stage runner* YAML as a second argument to control 
 forwarded to the stage invocations using Hydra override syntax, allowing you to tweak stage parameters on
 the command line.
 
+Pass `--in_process` to run stages inside the runner's own process, as a single worker, rather than
+launching a `MEDS_transform-stage` subprocess for each. That skips each stage's Python and Hydra start-up,
+which dominates the runtime of small pipelines, and lets you debug the whole pipeline in one process. It
+produces the same outputs and logs. Stages that need a subprocess are still launched as one: those with a
+`parallelize` setting (their own in a stage runner YAML, or the pipeline's), a custom `script`/`_script`,
+or all stages under `--do_profile`. So you can keep parallelism where it pays off, for the heavy stages,
+and run the rest in process.
+
 After running, you will see output files stored in `$PIPELINE_OUTPUT` with the results of each stage of the
 pipeline in stage-specific directories, and the global output in `$PIPELINE_OUTPUT/data` and
 `$PIPELINE_OUTPUT/metadata` (for data and metadata outputs, respectively). That's it!
@@ -211,6 +219,16 @@ default supported modes include:
 > The `joblib` and `submitit` Hydra launchers are optional dependencies of this package. To install them, you
 > can run `pip install MEDS-transforms[local_parallelism]` or
 > `pip install MEDS-transforms[slurm_parallelism]`, respectively.
+
+> [!WARNING]
+> Don't run two `MEDS_transform-pipeline` launches with the same output directory at the same time: results
+> can silently be missing shards. A worker skips any shard another process is already writing, and the runner
+> moves on to the next stage once its own workers finish. So a launch can start the next stage before a shard
+> the other launch is writing exists, leave that shard (and anything computed from it, such as code
+> metadata) out of its results, and still exit successfully. To add workers, use a stage's `parallelize`
+> setting, which runs them all within one launch. Workers launched as separate `MEDS_transform-stage`
+> invocations are also fine, as long as the next stage starts only once all of them have finished. Re-running
+> a pipeline after an earlier run has stopped is safe.
 
 ### Building MEDS-Transforms Pipelines
 
