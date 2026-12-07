@@ -93,6 +93,8 @@ def filter_subjects_by_num_measurements(df: pl.LazyFrame, min_measurements_per_s
 def filter_subjects_by_num_events(df: pl.LazyFrame, min_events_per_subject: int) -> pl.LazyFrame:
     """Filters subjects by the number of events (unique timepoints) they have.
 
+    Rows with a null time (static measurements) are not events and are not counted.
+
     Args:
         df: The input DataFrame.
         min_events_per_subject: The minimum number of events a subject must have to be included.
@@ -167,17 +169,12 @@ def filter_subjects_by_num_events(df: pl.LazyFrame, min_events_per_subject: int)
         │ 4          ┆ 3    │
         └────────────┴──────┘
         >>> filter_subjects_by_num_events(df, 4)
-        shape: (5, 2)
+        shape: (0, 2)
         ┌────────────┬──────┐
         │ subject_id ┆ time │
         │ ---        ┆ ---  │
         │ i64        ┆ i64  │
         ╞════════════╪══════╡
-        │ 4          ┆ null │
-        │ 4          ┆ null │
-        │ 4          ┆ 1    │
-        │ 4          ┆ 2    │
-        │ 4          ┆ 3    │
         └────────────┴──────┘
         >>> filter_subjects_by_num_events(df, 5)
         shape: (0, 2)
@@ -198,7 +195,7 @@ def filter_subjects_by_num_events(df: pl.LazyFrame, min_events_per_subject: int)
             f"{min_events_per_subject}"
         )
 
-    return df.filter(pl.col("time").n_unique().over("subject_id") >= min_events_per_subject)
+    return df.filter(pl.col("time").drop_nulls().n_unique().over("subject_id") >= min_events_per_subject)
 
 
 @Stage.register
