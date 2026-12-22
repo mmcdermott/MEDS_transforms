@@ -160,7 +160,7 @@ def filter_measurements(
 
         return (
             df.with_row_index(idx_col)
-            .join(allowed_code_metadata, on=join_cols, how="inner")
+            .join(allowed_code_metadata, on=join_cols, how="inner", nulls_equal=True)
             .sort(idx_col)
             .drop(idx_col)
         )

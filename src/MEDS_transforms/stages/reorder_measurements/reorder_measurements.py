@@ -191,7 +191,14 @@ def reorder_measurements(
         """Reorders the measurements within each event (unique timepoint) by the specified code order."""
 
         return (
-            df.join(code_indices, on=join_cols, how="left", coalesce=True, maintain_order="left")
+            df.join(
+                code_indices,
+                on=join_cols,
+                how="left",
+                coalesce=True,
+                maintain_order="left",
+                nulls_equal=True,
+            )
             .sort("subject_id", "time", "code_order_idx", maintain_order=True)
             .drop("code_order_idx")
         )
