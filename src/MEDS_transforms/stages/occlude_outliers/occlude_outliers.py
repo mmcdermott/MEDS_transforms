@@ -58,6 +58,30 @@ def occlude_outliers(
         │ 2          ┆ C    ┆ 2         ┆ 1.0           ┆ true                    │
         └────────────┴──────┴───────────┴───────────────┴─────────────────────────┘
 
+        The mean and standard deviation can also be given directly, via ``values/mean`` and ``values/std``:
+
+        >>> precomputed_metadata_df = pl.DataFrame(
+        ...     {
+        ...         "code": ["A", "A", "B", "C"],
+        ...         "modifier1": [1, 2, 1, 2],
+        ...         "values/mean": [0.0, 4.0, 4.0, 1.0],
+        ...         "values/std": [3.0, 0.0, 3.0, 1.0],
+        ...     }
+        ... )
+        >>> fn = occlude_outliers(stage_cfg, precomputed_metadata_df, ["modifier1"])
+        >>> fn(data).collect()
+        shape: (4, 5)
+        ┌────────────┬──────┬───────────┬───────────────┬─────────────────────────┐
+        │ subject_id ┆ code ┆ modifier1 ┆ numeric_value ┆ numeric_value/is_inlier │
+        │ ---        ┆ ---  ┆ ---       ┆ ---           ┆ ---                     │
+        │ i64        ┆ str  ┆ i64       ┆ f64           ┆ bool                    │
+        ╞════════════╪══════╪═══════════╪═══════════════╪═════════════════════════╡
+        │ 1          ┆ A    ┆ 1         ┆ null          ┆ false                   │
+        │ 1          ┆ B    ┆ 1         ┆ 16.0          ┆ true                    │
+        │ 2          ┆ A    ┆ 2         ┆ null          ┆ false                   │
+        │ 2          ┆ C    ┆ 2         ┆ 1.0           ┆ true                    │
+        └────────────┴──────┴───────────┴───────────────┴─────────────────────────┘
+
         If no standard deviation cutoff is provided, the function should return the input DataFrame unchanged:
         >>> stage_cfg = DictConfig({})
         >>> fn = occlude_outliers(stage_cfg, code_metadata_df, ["modifier1"])
@@ -89,9 +113,13 @@ def occlude_outliers(
 
     mean_col = pl.col("values/sum") / pl.col("values/n_occurrences")
     stddev_col = (pl.col("values/sum_sqd") / pl.col("values/n_occurrences") - mean_col**2) ** 0.5
-    if "values/mean" not in code_metadata.columns:
+    if "values/mean" in code_metadata.columns:
+        cols_to_select.append("values/mean")
+    else:
         cols_to_select.append(mean_col.alias("values/mean"))
-    if "values/std" not in code_metadata.columns:
+    if "values/std" in code_metadata.columns:
+        cols_to_select.append("values/std")
+    else:
         cols_to_select.append(stddev_col.alias("values/std"))
 
     code_metadata = code_metadata.lazy().select(cols_to_select)
