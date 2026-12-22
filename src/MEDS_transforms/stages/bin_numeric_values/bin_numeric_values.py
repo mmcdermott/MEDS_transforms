@@ -781,7 +781,7 @@ def bin_numeric_values_fntr(
         if isinstance(df, pl.LazyFrame):
             local_metadata = local_metadata.lazy()
 
-        df = df.join(local_metadata, on=join_cols, how="left", maintain_order="left")
+        df = df.join(local_metadata, on=join_cols, how="left", maintain_order="left", nulls_equal=True)
         return add_bin_to_code(df, bin_with_columns, code_with_bin_name, do_drop_numeric_value)
 
     return fn

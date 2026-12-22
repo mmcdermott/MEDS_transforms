@@ -543,6 +543,7 @@ def join_and_replace(new: DF_T, old: DF_T, join_cols: list[str]) -> DF_T:
         how="left",
         coalesce=True,
         maintain_order="left",
+        nulls_equal=True,
     )
 
 
