@@ -900,7 +900,7 @@ requires-dist = [
     { name = "meds-testing-helpers", specifier = "~=0.3.0" },
     { name = "mkdocs", marker = "extra == 'docs'", specifier = "==1.6.1" },
     { name = "mkdocs-gen-files", marker = "extra == 'docs'", specifier = "==0.6.1" },
-    { name = "mkdocs-git-authors-plugin", marker = "extra == 'docs'", specifier = "==0.10.0" },
+    { name = "mkdocs-git-authors-plugin", marker = "extra == 'docs'", specifier = "==1.1.0" },
     { name = "mkdocs-git-revision-date-localized-plugin", marker = "extra == 'docs'", specifier = "==1.7.2" },
     { name = "mkdocs-literate-nav", marker = "extra == 'docs'", specifier = "==0.6.3" },
     { name = "mkdocs-material", marker = "extra == 'docs'", specifier = "==9.8.2" },
@@ -1001,14 +1001,14 @@ wheels = [
 
 [[package]]
 name = "mkdocs-git-authors-plugin"
-version = "0.10.0"
+version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "mkdocs" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/64/f1/b784c631b812aab80030db80127a576b68a84caac5229836fb7fcc00e055/mkdocs_git_authors_plugin-0.10.0.tar.gz", hash = "sha256:29d1973b2835663d79986fb756e02f1f0ff3fe35c278e993206bd3c550c205e4", size = 23432, upload-time = "2025-06-10T05:42:40.94Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/40/64/0e1380c726a8f08525584c5a0a4cdfb55557200e0120f4433ff755683d88/mkdocs_git_authors_plugin-1.1.0.tar.gz", hash = "sha256:c2983e1f2dae86c7f6f497d932d212d8c348f0436e477c1d9e2263e1a9d17f32", size = 42920, upload-time = "2026-12-04T18:49:57.979Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/41/bc/a4166201c2789657c4d370bfcd71a5107edec185ae245675c8b9a6719243/mkdocs_git_authors_plugin-0.10.0-py3-none-any.whl", hash = "sha256:28421a99c3e872a8e205674bb80ec48524838243e5f59eaf9bd97df103e38901", size = 21899, upload-time = "2025-06-10T05:42:39.244Z" },
+    { url = "https://files.pythonhosted.org/packages/59/ef/e141656dd19e854612f8df8495589967e5364e04d3869893a33861aea17b/mkdocs_git_authors_plugin-1.1.0-py3-none-any.whl", hash = "sha256:13e15cbea0ff179443b0a20cfeed9960ddf0d40633305c5ccb92d99f6a60bffd", size = 23720, upload-time = "2026-12-04T18:49:56.965Z" },
 ]
 
 [[package]]
